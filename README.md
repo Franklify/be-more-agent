@@ -5,16 +5,16 @@
 
 ![Python](https://img.shields.io/badge/Python-3.9%2B-blue) ![Platform](https://img.shields.io/badge/Platform-Raspberry%20Pi-red) ![License](https://img.shields.io/badge/License-MIT-green)
 
-This project turns a Raspberry Pi into a fully functional, conversational AI agent. Unlike cloud-based assistants, this agent runs **100% locally** on your device. It listens for a wake word, processes speech, "thinks" using a local Large Language Model (LLM), and speaks back with a low-latency neural voice—all while displaying reactive face animations.
+This project turns a Raspberry Pi into a conversational, offline-first AI agent. Wake-word detection, speech processing, and the language and vision models run locally. Web searches require internet access and send queries to external search providers. The agent listens for a wake word, processes speech, "thinks" using a local Large Language Model (LLM), and speaks back with a low-latency neural voice—all while displaying reactive face animations.
 
 **It is designed as a blank canvas:** You can easily swap the face images and sound effects to create your own character!
 
 ## ✨ Features
 
-* **100% Local Intelligence**: Powered by **Ollama** (LLM) and **Whisper.cpp** (Speech-to-Text). No API fees, no cloud data usage.
+* **Local Intelligence**: Powered by **Ollama** (LLM) and **Whisper.cpp** (Speech-to-Text), with optional online search.
 * **Open Source Wake Word**: Wakes up to your custom model using **OpenWakeWord** (Offline & Free). No access keys required.
 * **Hardware-Aware Audio**: Automatically detects your microphone's sample rate and resamples audio on the fly to prevent ALSA errors.
-* **Smart Web Search**: Uses DuckDuckGo to find real-time news and information when the LLM doesn't know the answer.
+* **Web Search**: Searches for news or general information, summarizes snippets, and displays available source links and dates.
 * **Reactive Faces**: The GUI updates the character's face based on its state (Listening, Thinking, Speaking, Idle).
 * **Fast Text-to-Speech**: Uses **Piper TTS** for low-latency, high-quality voice generation on the Pi.
 * **Vision Capable**: Can "see" and describe the world using a connected camera and the **Moondream** vision model.
@@ -33,6 +33,7 @@ This project turns a Raspberry Pi into a fully functional, conversational AI age
 ```text
 be-more-agent/
 ├── agent.py                   # The main brain script
+├── web_search.py              # Search provider and result formatting
 ├── setup.sh                   # Auto-installer script
 ├── wakeword.onnx              # OpenWakeWord model (The "Ear")
 ├── config.json                # User settings (Models, Prompt, Hardware)
@@ -117,6 +118,27 @@ You can modify the hardware behavior and personality in `config.json`. If it's m
 * `system_prompt` (optional) replaces the built-in personality and tool instructions; `system_prompt_extras` is added to the end of whichever prompt is used. Changes take effect on the next start.
 * `chat_memory`: set to `false` to stop saving the conversation to `memory.json` between runs.
 * `voice_model`: if the file is missing, the default Piper voice (`piper/en_GB-semaine-medium.onnx`) is used.
+* `native_tools`: opt in to Ollama native tool calling for a compatible model; leave `false` for the default model.
+
+Ask "tell me a joke" or "make me laugh" for a built-in original joke. Adjust
+`system_prompt_extras` to control occasional playful responses.
+
+### Optional Qwen model experiment
+
+The default is `gemma3:1b`. To try Qwen, update Ollama and run
+`pip install -U -r requirements.txt` in the virtual environment, then
+`ollama pull qwen3:1.7b`. Set `"text_model": "qwen3:1.7b"` and
+`"native_tools": true` in `config.json` and restart. In this mode, thinking
+is disabled and the initial response is not streamed; a response with multiple
+tool calls is rejected. Switch `native_tools` back to `false` for models
+without native tool support.
+
+Qwen is larger and may be slower. To compare on your Pi, run both models on
+the same short conversation and time, camera, and search questions. After a
+warm-up, repeat each question several times and record time from the end of
+speech to the first spoken response, full response time, peak memory, and
+correct tool calls. Keep the hardware and other settings the same. No Pi
+benchmark is included, so a speed or quality improvement is not guaranteed.
 
 ---
 
@@ -147,7 +169,7 @@ When you run the `setup.sh` script, it will automatically download the compiled 
 
 ## ⚠️ Troubleshooting
 
-* **"No search library found":** If web search fails, ensure you are in the virtual environment and `duckduckgo-search` is installed via pip.
+* **Search import errors:** Activate the virtual environment and run `pip install -U -r requirements.txt`. Python 3.10+ uses `ddgs`; Python 3.9 uses `duckduckgo-search`. Web search requires internet access and may fail if providers are unavailable or rate-limit requests.
 * **Shutdown Errors:** When you exit the script (Ctrl+C), you might see `Expression 'alsa_snd_pcm_mmap_begin' failed`. **This is normal.** It just means the audio stream was cut off mid-sample. It does not affect the functionality.
 * **Audio Glitches:** If the voice sounds fast or slow, the script attempts to auto-detect sample rates. Ensure your `config.json` points to a valid `.onnx` voice model in the `piper/` folder.
 If your custom BMO voice sounds incredibly deep, slow, or "demonic," don't panic! This is not an issue with the Piper installation or the setup script. It is almost always caused by a **Sample Rate (Hz)** mismatch between the model and the audio player.

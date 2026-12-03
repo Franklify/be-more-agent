@@ -131,6 +131,34 @@ class ChatTests(unittest.TestCase):
             self.bot.chat_and_respond("Tell me a joke!")
         chat.assert_not_called()
         self.assertIn(self.bot.tts_queue[0], agent.JOKES)
+        self.assertEqual(self.bot.session_memory[0]["content"], "Tell me a joke!")
+        self.assertEqual(self.bot.session_memory[1]["content"], self.bot.tts_queue[0])
+
+    def test_native_plain_text_is_spoken_and_remembered(self):
+        response = {"message": {"content": "Hello friend"}}
+        with mock.patch.dict(agent.CURRENT_CONFIG, {"native_tools": True}), \
+             mock.patch.object(agent.ollama, "chat", return_value=response):
+            self.bot.chat_and_respond("Hello")
+        self.assertEqual(self.bot.tts_queue, ["Hello friend"])
+        self.assertEqual(self.bot.session_memory[-1]["content"], "Hello friend")
+
+    def test_native_multiple_tools_fail_without_executing(self):
+        call = {"function": {"name": "get_time", "arguments": {}}}
+        with mock.patch.dict(agent.CURRENT_CONFIG, {"native_tools": True}), \
+             mock.patch.object(agent.ollama, "chat", return_value={"message": {"tool_calls": [call, call]}}), \
+             mock.patch.object(self.bot, "execute_action_and_get_result") as action:
+            self.bot.chat_and_respond("What time is it?")
+        action.assert_not_called()
+        self.assertEqual(self.bot.tts_queue, ["I am not sure how to do that."])
+
+    def test_legacy_search_routes_original_news_request(self):
+        chunks = iter([{"message": {"content": '{"action":"search_web","query":"robots"}'}}])
+        with mock.patch.dict(agent.CURRENT_CONFIG, {"native_tools": False}), \
+             mock.patch.object(agent.ollama, "chat", return_value=chunks), \
+             mock.patch.object(agent, "search_web", return_value="SEARCH_ERROR") as search:
+            self.bot.chat_and_respond("What are the robot headlines?")
+        search.assert_called_once_with("robots", news=True)
+        self.assertEqual(self.bot.tts_queue, ["Sorry, the web search failed. Please try again later."])
 
     def test_interrupted_tool_request_does_not_execute(self):
         response = {"message": {"tool_calls": [
